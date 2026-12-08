@@ -25,4 +25,4 @@ class Product(Base):
     )
 
     category: Mapped["Category"] = relationship(back_populates="products")
-    bookings: Mapped[list["Booking"]] = relationship(back_populates="products")
+    bookings: Mapped[list["Booking"]] = relationship(back_populates="product")
