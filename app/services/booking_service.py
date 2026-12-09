@@ -96,7 +96,18 @@ class BookingService:
         booking_id: int,
         code: str,
     ) -> Booking:
+        # 1. Легкое чтение без блокировки, чтобы узнать product_id
+        booking_preview = await self.repo.get_booking_by_id(booking_id)
+        if not booking_preview or booking_preview.user_id != user.id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Бронь не найдена",
+            )
+
+        # 2. Канонический порядок блокировок: СНАЧАЛА Product, ПОТОМ Booking
+        product = await self.repo.get_product_for_update(booking_preview.product_id)
         booking = await self.repo.get_booking_for_update(booking_id)
+
         if not booking or booking.user_id != user.id:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -111,11 +122,10 @@ class BookingService:
 
         now = _now_matching(booking.expires_at)
         if booking.expires_at <= now:
-
-            product = await self.repo.get_product_for_update(booking.product_id)
             if product:
                 product.stock_quantity += booking.quantity
             booking.status = BookingStatus.EXPIRED
+            booking.confirmation_code = None
             await self.session.commit()
             await invalidate_catalog_cache(self.redis, product_id=booking.product_id)
 
@@ -130,7 +140,6 @@ class BookingService:
                 detail="Неверный код подтверждения",
             )
 
-
         booking.status = BookingStatus.CONFIRMED
         booking.confirmation_code = None
         booking.expires_at = now + timedelta(hours=RESERVATION_TTL_HOURS)
@@ -144,7 +153,18 @@ class BookingService:
         user: User,
         is_admin: bool = False,
     ) -> Booking:
+        # 1. Легкое чтение без блокировки
+        booking_preview = await self.repo.get_booking_by_id(booking_id)
+        if not booking_preview or (not is_admin and booking_preview.user_id != user.id):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Бронь не найдена",
+            )
+
+        # 2. Канонический порядок блокировок: СНАЧАЛА Product, ПОТОМ Booking
+        product = await self.repo.get_product_for_update(booking_preview.product_id)
         booking = await self.repo.get_booking_for_update(booking_id)
+
         if not booking or (not is_admin and booking.user_id != user.id):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -160,8 +180,6 @@ class BookingService:
                 detail=f"Нельзя отменить бронь в статусе '{booking.status.value}'",
             )
 
-
-        product = await self.repo.get_product_for_update(booking.product_id)
         if product:
             product.stock_quantity += booking.quantity
 
@@ -172,50 +190,26 @@ class BookingService:
         await invalidate_catalog_cache(self.redis, product_id=booking.product_id)
         return await self.repo.get_booking_by_id(booking.id)
 
-    async def complete_booking(self, booking_id: int) -> Booking:
-        """Админский метод: клиент пришел в магазин, оплатил и забрал товар."""
-        booking = await self.repo.get_booking_for_update(booking_id)
-        if not booking:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Бронь не найдена",
-            )
-
-        if booking.status != BookingStatus.CONFIRMED:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Завершить можно только подтвержденную бронь (confirmed)",
-            )
-
-        booking.status = BookingStatus.COMPLETED
-        await self.session.commit()
-        return await self.repo.get_booking_by_id(booking.id)
-
     async def release_expired_bookings(self) -> int:
-        """
-        Находит просроченные брони, переводит их в статус expired
-        и возвращает замороженный остаток обратно на склад.
-        Возвращает количество обработанных броней.
-        """
         expired_bookings = await self.repo.get_expired_active_bookings(limit=100)
         if not expired_bookings:
             return 0
 
-        affected_product_ids: set[int] = set()
+        # Собираем все уникальные ID товаров и блокируем их ОДНИМ запросом по возрастанию ID
+        product_ids = [b.product_id for b in expired_bookings]
+        products_map = await self.repo.get_products_for_update(product_ids)
 
         for booking in expired_bookings:
-            product = await self.repo.get_product_for_update(booking.product_id)
+            product = products_map.get(booking.product_id)
             if product:
                 product.stock_quantity += booking.quantity
-                affected_product_ids.add(product.id)
 
             booking.status = BookingStatus.EXPIRED
             booking.confirmation_code = None
 
         await self.session.commit()
 
-
-        for product_id in affected_product_ids:
+        for product_id in products_map.keys():
             await invalidate_catalog_cache(self.redis, product_id=product_id)
 
         logger.info(f"Фоновый воркер: освобождено просроченных броней — {len(expired_bookings)} шт.")

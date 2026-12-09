@@ -47,6 +47,20 @@ class BookingRepository:
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
+    async def get_products_for_update(self, product_ids: list[int]) -> dict[int, Product]:
+        """Блокирует список товаров в строгом порядке по ID (защита от deadlock)."""
+        if not product_ids:
+            return {}
+        stmt = (
+            select(Product)
+            .where(Product.id.in_(sorted(set(product_ids))))
+            .order_by(Product.id.asc())
+            .with_for_update()
+        )
+        result = await self.session.execute(stmt)
+        products = result.scalars().all()
+        return {p.id: p for p in products}
+
     async def get_all_bookings(
         self,
         status: BookingStatus | None = None,

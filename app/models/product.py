@@ -8,7 +8,7 @@ from app.core.database import Base
 class Product(Base):
     __tablename__ = "products"
     __table_args__ = (
-        CheckConstraint("stock_quantity > 0", name="check_product_stock_quantity"),
+        CheckConstraint("stock_quantity >= 0", name="check_product_stock_quantity"),
         CheckConstraint("price >=0", name="check_product_price_non_negative"),
     )
 
