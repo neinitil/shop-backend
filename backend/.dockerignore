@@ -1,0 +1,6 @@
+../.venv
+.gitignore
+.git
+.idea
+__pycache__
+.env

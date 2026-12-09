@@ -30,10 +30,21 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:8000
+    container_name: shop_frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
   backend:
     build:
-      context: .
+      context: ./backend
       dockerfile: Dockerfile
     container_name: shop_backend
     restart: unless-stopped
@@ -42,8 +53,7 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      # Монтируем папку app для hot-reload во время локальной разработки
-      - ./app:/app/app
+      - ./backend/app:/app/app
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     depends_on:
       db:
