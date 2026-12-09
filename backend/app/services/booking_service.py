@@ -190,6 +190,23 @@ class BookingService:
         await invalidate_catalog_cache(self.redis, product_id=booking.product_id)
         return await self.repo.get_booking_by_id(booking.id)
 
+    async def complete_booking(self, booking_id: int) -> Booking:
+        booking = await self.repo.get_booking_for_update(booking_id)
+        if not booking:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Бронь не найдена",
+            )
+
+        if booking.status != BookingStatus.CONFIRMED:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Выдать можно только подтвержденную бронь (текущий статус: '{booking.status.value}')",
+            )
+
+        booking.status = BookingStatus.COMPLETED
+        await self.session.commit()
+        return await self.repo.get_booking_by_id(booking.id)
     async def release_expired_bookings(self) -> int:
         expired_bookings = await self.repo.get_expired_active_bookings(limit=100)
         if not expired_bookings:
