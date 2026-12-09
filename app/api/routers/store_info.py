@@ -13,7 +13,7 @@ from app.schemas.store_info import StoreInfoBase, StoreInfoResponse
 router = APIRouter(prefix="/store-info", tags=["Store Info"])
 
 CACHE_KEY = "store:info"
-CACHE_TTL = 3600  # 1 час
+CACHE_TTL = 3600
 
 
 @router.get("", response_model=StoreInfoResponse)
@@ -61,6 +61,6 @@ async def upsert_store_info(
     await db.commit()
     await db.refresh(info)
 
-    # Инвалидируем кеш
+
     await redis.delete(CACHE_KEY)
     return info

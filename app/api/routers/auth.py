@@ -42,7 +42,7 @@ async def login(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> Token:
     user_repo = UserRepository(db)
-    # В стандартной форме OAuth2 поле называется username, туда пользователь передает email
+
     user = await user_repo.get_by_email(form_data.username)
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(

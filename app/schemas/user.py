@@ -16,7 +16,7 @@ class UserResponse(BaseModel):
     is_active: bool
     created_at: datetime
 
-    # Позволяет Pydantic читать данные напрямую из атрибутов SQLAlchemy-модели
+
     model_config = ConfigDict(from_attributes=True)
 
 

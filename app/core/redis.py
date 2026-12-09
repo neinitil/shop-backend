@@ -4,10 +4,10 @@ import redis.asyncio as redis
 
 from app.core.config import settings
 
-# Создаём пул соединений с Redis, чтобы не открывать новое подключение на каждый запрос
+
 redis_pool = redis.ConnectionPool.from_url(
     settings.REDIS_URL,
-    decode_responses=True,  # Автоматически декодирует байты b"..." в обычные строки str
+    decode_responses=True,
 )
 
 

@@ -14,9 +14,9 @@ from app.services.booking_service import BookingService
 router = APIRouter(prefix="/bookings", tags=["Bookings"])
 
 
-# ========================
-# Клиентские эндпоинты
-# ========================
+
+
+
 
 @router.post("", response_model=BookingResponse, status_code=status.HTTP_201_CREATED)
 async def create_booking(
@@ -62,9 +62,9 @@ async def list_my_bookings(
     return await repo.get_user_bookings(current_user.id)
 
 
-# ========================
-# Админские эндпоинты
-# ========================
+
+
+
 
 @router.get("/admin/all", response_model=list[BookingResponse])
 async def admin_list_bookings(

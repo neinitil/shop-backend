@@ -72,7 +72,7 @@ class BookingRepository:
                 Booking.expires_at <= now,
             )
             .limit(limit)
-            .with_for_update(skip_locked=True)  # skip_locked защитит, если запущено несколько воркеров
+            .with_for_update(skip_locked=True)
         )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())

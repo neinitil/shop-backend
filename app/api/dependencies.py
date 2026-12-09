@@ -11,7 +11,7 @@ from app.core.database import get_db
 from app.models.user import User
 from app.repositories.user_repo import UserRepository
 
-# Указываем URL эндпоинта логина, чтобы работала авторизация прямо в Swagger UI
+
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 

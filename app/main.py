@@ -38,13 +38,13 @@ app = FastAPI(
     title="Online Store API",
     version="1.0.0",
     lifespan=lifespan,
-    # В продакшене (DEBUG=False) скрываем Swagger и Redoc от посторонних глаз
+
     docs_url="/docs" if settings.DEBUG else None,
     redoc_url="/redoc" if settings.DEBUG else None,
     openapi_url="/openapi.json" if settings.DEBUG else None,
 )
 
-# Настройка CORS для работы с фронтендом
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
@@ -54,7 +54,7 @@ app.add_middleware(
 )
 
 
-# Перехват ошибок целостности БД (например, удаление категории с привязанными товарами)
+
 @app.exception_handler(IntegrityError)
 async def sqlalchemy_integrity_error_handler(request: Request, exc: IntegrityError):
     logger.warning(f"IntegrityError на {request.url.path}: {exc.orig}")

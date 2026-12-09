@@ -20,19 +20,19 @@ from app.schemas.catalog import (
 
 router = APIRouter(prefix="/catalog", tags=["Catalog"])
 
-CACHE_TTL = 300  # 5 минут
+CACHE_TTL = 300
 
 
-# ========================
-# Утилита инвалидации кеша
-# ========================
+
+
+
 
 async def invalidate_catalog_cache(redis: Redis, product_id: int | None = None) -> None:
     keys_to_delete = ["catalog:categories"]
     if product_id is not None:
         keys_to_delete.append(f"catalog:product:{product_id}")
 
-    # Безопасно собираем все кешированные списки товаров с разными фильтрами
+
     async for key in redis.scan_iter(match="catalog:products:*"):
         keys_to_delete.append(key)
 
@@ -40,9 +40,9 @@ async def invalidate_catalog_cache(redis: Redis, product_id: int | None = None) 
         await redis.delete(*keys_to_delete)
 
 
-# ========================
-# Публичные эндпоинты (с кешем)
-# ========================
+
+
+
 
 @router.get("/categories", response_model=list[CategoryResponse])
 async def list_categories(
@@ -52,7 +52,7 @@ async def list_categories(
     cache_key = "catalog:categories"
     cached = await redis.get(cache_key)
     if cached:
-        # Валидируем JSON-список обратно в Pydantic-модели
+
         from pydantic import TypeAdapter
         return TypeAdapter(list[CategoryResponse]).validate_json(cached)
 
@@ -96,7 +96,7 @@ async def list_products(
         search=search,
         min_price=min_price,
         max_price=max_price,
-        only_active=True,  # Публичный каталог показывает только активные товары
+        only_active=True,
         limit=limit,
         offset=offset,
     )
@@ -133,9 +133,9 @@ async def get_product(
     return response_data
 
 
-# ========================
-# Админские эндпоинты (CRUD + сброс кеша)
-# ========================
+
+
+
 
 @router.post("/categories", response_model=CategoryResponse, status_code=status.HTTP_201_CREATED)
 async def create_category(

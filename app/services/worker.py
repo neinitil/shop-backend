@@ -9,7 +9,7 @@ from app.services.booking_service import BookingService
 
 logger = logging.getLogger(__name__)
 
-CHECK_INTERVAL_SECONDS = 60  # Проверка раз в минуту
+CHECK_INTERVAL_SECONDS = 60
 
 
 async def expired_bookings_worker() -> None:

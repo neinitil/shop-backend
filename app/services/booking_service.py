@@ -41,7 +41,7 @@ class BookingService:
         data: BookingCreate,
         background_tasks: BackgroundTasks,
     ) -> Booking:
-        # 1. Блокируем строку товара в БД до конца транзакции
+
         product = await self.repo.get_product_for_update(data.product_id)
         if not product or not product.is_active:
             raise HTTPException(
@@ -55,10 +55,10 @@ class BookingService:
                 detail=f"Недостаточно товара на складе. Доступно: {product.stock_quantity} шт.",
             )
 
-        # 2. Замораживаем остаток (уменьшаем stock_quantity)
+
         product.stock_quantity -= data.quantity
 
-        # 3. Создаем запись брони на 15 минут
+
         code = _generate_confirmation_code()
         now = datetime.now(timezone.utc)
         expires_at = now + timedelta(minutes=CONFIRMATION_TTL_MINUTES)
@@ -74,10 +74,10 @@ class BookingService:
         self.session.add(booking)
         await self.session.commit()
 
-        # 4. Сбрасываем кеш товара и списков каталога в Redis
+
         await invalidate_catalog_cache(self.redis, product_id=product.id)
 
-        # 5. Ставим отправку письма в фоновую задачу FastAPI (чтобы не тормозить ответ)
+
         background_tasks.add_task(
             EmailService.send_booking_confirmation_code,
             to_email=user.email,
@@ -86,9 +86,9 @@ class BookingService:
             quantity=data.quantity,
         )
 
-        # Перезагружаем бронь с relationship product для ответа
+
         created = await self.repo.get_booking_by_id(booking.id)
-        return created  # type: ignore
+        return created
 
     async def confirm_booking(
         self,
@@ -111,7 +111,7 @@ class BookingService:
 
         now = _now_matching(booking.expires_at)
         if booking.expires_at <= now:
-            # Бронь уже протухла — возвращаем товар на склад прямо сейчас
+
             product = await self.repo.get_product_for_update(booking.product_id)
             if product:
                 product.stock_quantity += booking.quantity
@@ -130,13 +130,13 @@ class BookingService:
                 detail="Неверный код подтверждения",
             )
 
-        # Переводим в подтвержденную бронь на 24 часа
+
         booking.status = BookingStatus.CONFIRMED
-        booking.confirmation_code = None  # Код одноразовый, очищаем
+        booking.confirmation_code = None
         booking.expires_at = now + timedelta(hours=RESERVATION_TTL_HOURS)
 
         await self.session.commit()
-        return await self.repo.get_booking_by_id(booking.id)  # type: ignore
+        return await self.repo.get_booking_by_id(booking.id)
 
     async def cancel_booking(
         self,
@@ -160,7 +160,7 @@ class BookingService:
                 detail=f"Нельзя отменить бронь в статусе '{booking.status.value}'",
             )
 
-        # Возвращаем замороженный остаток на склад
+
         product = await self.repo.get_product_for_update(booking.product_id)
         if product:
             product.stock_quantity += booking.quantity
@@ -170,7 +170,7 @@ class BookingService:
         await self.session.commit()
 
         await invalidate_catalog_cache(self.redis, product_id=booking.product_id)
-        return await self.repo.get_booking_by_id(booking.id)  # type: ignore
+        return await self.repo.get_booking_by_id(booking.id)
 
     async def complete_booking(self, booking_id: int) -> Booking:
         """Админский метод: клиент пришел в магазин, оплатил и забрал товар."""
@@ -189,7 +189,7 @@ class BookingService:
 
         booking.status = BookingStatus.COMPLETED
         await self.session.commit()
-        return await self.repo.get_booking_by_id(booking.id)  # type: ignore
+        return await self.repo.get_booking_by_id(booking.id)
 
     async def release_expired_bookings(self) -> int:
         """
@@ -214,7 +214,7 @@ class BookingService:
 
         await self.session.commit()
 
-        # Инвалидируем кеш только для тех товаров, чьи остатки изменились
+
         for product_id in affected_product_ids:
             await invalidate_catalog_cache(self.redis, product_id=product_id)
 

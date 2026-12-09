@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.category import Category
-from app.models.product import Product  # поправь импорт, если файлы моделей называются иначе
+from app.models.product import Product
 from app.schemas.catalog import (
     CategoryCreate,
     CategoryUpdate,
@@ -17,9 +17,9 @@ class CatalogRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    # ========================
-    # Методы для Категорий
-    # ========================
+
+
+
 
     async def get_categories(self) -> list[Category]:
         stmt = select(Category).order_by(Category.name)
@@ -55,9 +55,9 @@ class CatalogRepository:
         await self.session.delete(category)
         await self.session.commit()
 
-    # ========================
-    # Методы для Товаров
-    # ========================
+
+
+
 
     async def get_products(
         self,
@@ -70,7 +70,7 @@ class CatalogRepository:
         limit: int = 20,
         offset: int = 0,
     ) -> tuple[list[Product], int]:
-        # Базовый список условий фильтрации
+
         conditions = []
 
         if only_active:
@@ -90,12 +90,12 @@ class CatalogRepository:
                 )
             )
 
-        # 1. Считаем общее количество товаров под эти фильтры (для пагинации)
+
         count_stmt = select(func.count(Product.id)).where(*conditions)
         total_result = await self.session.execute(count_stmt)
         total = total_result.scalar_one()
 
-        # 2. Получаем сами товары с подгрузкой категории (защита от N+1)
+
         stmt = (
             select(Product)
             .options(selectinload(Product.category))
@@ -127,16 +127,16 @@ class CatalogRepository:
         product = Product(**data.model_dump())
         self.session.add(product)
         await self.session.commit()
-        # Перезапрашиваем через get_product_by_id, чтобы гарантированно подгрузить relationship category
-        return await self.get_product_by_id(product.id)  # type: ignore
+
+        return await self.get_product_by_id(product.id)
 
     async def update_product(self, product: Product, data: ProductUpdate) -> Product:
         update_data = data.model_dump(exclude_unset=True)
         for key, value in update_data.items():
             setattr(product, key, value)
         await self.session.commit()
-        # Перезапрашиваем, чтобы обновить связь category, если изменился category_id
-        return await self.get_product_by_id(product.id)  # type: ignore
+
+        return await self.get_product_by_id(product.id)
 
     async def delete_product(self, product: Product) -> None:
         await self.session.delete(product)

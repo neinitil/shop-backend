@@ -3,9 +3,9 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field
 
 
-# ========================
-# Схемы для Категорий
-# ========================
+
+
+
 
 class CategoryBase(BaseModel):
     name: str = Field(..., min_length=2, max_length=100, description="Название категории")
@@ -33,9 +33,9 @@ class CategoryResponse(CategoryBase):
     model_config = ConfigDict(from_attributes=True)
 
 
-# ========================
-# Схемы для Товаров
-# ========================
+
+
+
 
 class ProductBase(BaseModel):
     name: str = Field(..., min_length=2, max_length=200, description="Название товара")
@@ -64,7 +64,7 @@ class ProductUpdate(BaseModel):
 class ProductResponse(ProductBase):
     id: int
     created_at: datetime
-    # Вложенная схема категории — пригодится для отображения карточки товара без лишних запросов
+
     category: CategoryResponse
 
     model_config = ConfigDict(from_attributes=True)

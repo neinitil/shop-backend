@@ -10,7 +10,7 @@ from app.models.user import User
 async def test_full_booking_and_security_flow(
     client: AsyncClient, sent_emails: list[dict]
 ):
-    # 1. Регистрируем админа и обычного покупателя
+
     admin_creds = {"email": "admin@test.com", "password": "StrongPassword123!"}
     buyer_creds = {"email": "buyer@test.com", "password": "StrongPassword123!"}
 
@@ -20,7 +20,7 @@ async def test_full_booking_and_security_flow(
     res = await client.post("/auth/register", json=buyer_creds)
     assert res.status_code == 201
 
-    # Выдаем права администратора первому пользователю
+
     async with async_session_maker() as session:
         await session.execute(
             update(User)
@@ -29,7 +29,7 @@ async def test_full_booking_and_security_flow(
         )
         await session.commit()
 
-    # 2. Логинимся обоими пользователями и получаем JWT-токены
+
     admin_login = await client.post(
         "/auth/login",
         data={"username": admin_creds["email"], "password": admin_creds["password"]},
@@ -44,7 +44,7 @@ async def test_full_booking_and_security_flow(
     assert buyer_login.status_code == 200
     buyer_headers = {"Authorization": f"Bearer {buyer_login.json()['access_token']}"}
 
-    # 3. Проверяем защиту админки: обычный покупатель не может создать категорию
+
     forbidden_res = await client.post(
         "/catalog/categories",
         json={"name": "Смартфоны", "slug": "smartphones"},
@@ -52,7 +52,7 @@ async def test_full_booking_and_security_flow(
     )
     assert forbidden_res.status_code == 403
 
-    # 4. Админ создает категорию и товар (остаток: 5 шт.)
+
     cat_res = await client.post(
         "/catalog/categories",
         json={"name": "Смартфоны", "slug": "smartphones"},
@@ -76,7 +76,7 @@ async def test_full_booking_and_security_flow(
     assert prod_res.status_code == 201
     product_id = prod_res.json()["id"]
 
-    # 5. Покупатель бронирует 2 единицы товара
+
     booking_res = await client.post(
         "/bookings",
         json={"product_id": product_id, "quantity": 2},
@@ -87,16 +87,16 @@ async def test_full_booking_and_security_flow(
     booking_id = booking_data["id"]
     assert booking_data["status"] == "pending_confirmation"
 
-    # Проверяем, что остаток в каталоге уменьшился с 5 до 3
+
     catalog_res = await client.get(f"/catalog/products/{product_id}")
     assert catalog_res.json()["stock_quantity"] == 3
 
-    # Проверяем, что перехватчик поймал письмо с 6-значным кодом
+
     assert len(sent_emails) == 1
     secret_code = sent_emails[0]["code"]
     assert len(secret_code) == 6
 
-    # 6. Пробуем ввести неверный код -> ожидаем 400
+
     bad_confirm = await client.post(
         f"/bookings/{booking_id}/confirm",
         json={"code": "000000" if secret_code != "000000" else "111111"},
@@ -104,7 +104,7 @@ async def test_full_booking_and_security_flow(
     )
     assert bad_confirm.status_code == 400
 
-    # 7. Вводим правильный код -> бронь подтверждена!
+
     good_confirm = await client.post(
         f"/bookings/{booking_id}/confirm",
         json={"code": secret_code},
@@ -151,7 +151,7 @@ async def test_cannot_book_more_than_stock(
     )
     product_id = prod.json()["id"]
 
-    # Пробуем забронировать 2 шт. при остатке 1 шт. -> ожидаем 400
+
     res = await client.post(
         "/bookings",
         json={"product_id": product_id, "quantity": 2},
@@ -198,7 +198,7 @@ async def test_cancel_booking_restores_stock(
     )
     product_id = prod.json()["id"]
 
-    # Бронируем 4 шт. -> остаток становится 6
+
     booking = await client.post(
         "/bookings",
         json={"product_id": product_id, "quantity": 4},
@@ -209,7 +209,7 @@ async def test_cancel_booking_restores_stock(
         "stock_quantity"
     ] == 6
 
-    # Отменяем бронь -> остаток снова возвращается к 10
+
     cancel_res = await client.post(
         f"/bookings/{booking_id}/cancel", headers=headers
     )

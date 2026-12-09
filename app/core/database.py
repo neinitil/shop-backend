@@ -12,7 +12,7 @@ from app.core.config import settings
 
 engine = create_async_engine(
     url=settings.DATABASE_URL,
-    echo=settings.DEBUG,  # В режиме отладки будет печатать сгенерированные SQL-запросы в консоль
+    echo=settings.DEBUG,
 )
 
 async_session_maker = async_sessionmaker(
