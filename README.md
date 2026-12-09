@@ -80,7 +80,7 @@ shop-backend/
 Клонируйте репозиторий и создайте файл `.env` на основе примера:
 ```bash
 git clone https://github.com
-cd shop-backend
+cd shop-fullstack
 cp .env.example .env
 ```
 *(При незаполненных `SMTP_USER` / `SMTP_PASSWORD` бэкенд работает в режиме `DEV FALLBACK` и выводит 6-значные коды подтверждения прямо в логи контейнера `shop_backend`).*
